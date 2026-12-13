@@ -9,6 +9,46 @@ per extension (each extension version lives at its own `vX.Y.Z/` path, per
 
 ## [Unreleased]
 
+### Added — `gazetteer` v1.1.0 (additive; every v1.0.0 Collection stays valid)
+
+Five optional Collection fields, for a gazetteer whose rows include street
+addresses. Two published ones do: the St. Louis mirror (786,159 rows, levels
+0-3) and Bexar County (997,118 rows). Nothing in v1.0.0 forbids that and
+nothing in v1.0.0 helps with it, so every client invents the same locale
+tables and gets them wrong in the same places.
+
+- `gazetteer:range_encoding` — declares that a row may encode a *range* of
+  house numbers (`"2106-2110 Blair Ave"` is one row, and 2108 is not), with
+  `pattern`, `separator`, `max_span`, `parity`, `levels`, `classes` and
+  optional structured `columns`. Its presence is also the signal that lets a
+  client enable address matching at all, since no client can discover that
+  fact without reading rows. Measured on the St. Louis index: a client doing
+  plain prefix search answers 3% of in-range house numbers; with
+  interpolation, 99.6%, taking a 1,600-case blended rate from 79.4% to 99.7%.
+- `gazetteer:aliases` — the catalog's own token-folding (`street_suffix`,
+  `directional`, `honorific`) and symmetric `equivalences`
+  (`["mlk", "martin luther king"]`), inline or by `href`. Replaces a
+  hardcoded USPS table that is wrong outside the US.
+- `gazetteer:postal_pattern` — an ECMA-262 regex matching a postal code in a
+  `name`, with **no default**: five digits is a US ZIP, a French *code
+  postal* and a Finnish *postinumero*, and a client that guesses is the bug
+  this field exists to remove.
+- `gazetteer:classes` — the distinct `class` values present, so a client can
+  offer filters without scanning rows.
+- `gazetteer:labels` — display labels for classes and levels, optionally per
+  language, replacing each client's own one-language label map.
+
+Four optional index columns: `addr_low`, `addr_high`, `addr_parity`,
+`postal_code`. One optional asset role: `gazetteer-aliases`. A recommended
+feature-class vocabulary, with `intersection` **reserved and deliberately
+undefined** — doing it properly needs a row shape this extension does not
+have, and getting that wrong in a version is worse than leaving it for one.
+
+- Worked example: `stlouis-addresses-collection.json` — the live St. Louis
+  Collection with the five fields added and every other value as published.
+- `validate.py` — schemas, examples, the additivity promise, and fourteen
+  declarations the schema must refuse.
+
 ### Added
 
 - `gazetteer` extension, v1.0.0: Collection-level `gazetteer:levels`,
@@ -29,3 +69,7 @@ per extension (each extension version lives at its own `vX.Y.Z/` path, per
 
 Written up from
 [cholmes/cng-map-widgets#1](https://github.com/cholmes/cng-map-widgets/issues/1).
+The v1.1.0 additions above were drafted alongside their implementation in
+[`@cngeo/geocoder-core`](https://github.com/cholmes/cng-map-widgets/tree/main/packages/geocoder-core#addresses),
+which reads every one of them and has a documented fallback for each, because
+no published catalog declares any of them yet.
