@@ -147,6 +147,7 @@ def main():
     refuses("an equivalence with fewer than two members", lambda d: d["gazetteer:aliases"]["equivalences"].append(["solo"]))
     refuses("a Collection with no gazetteer-index asset", lambda d: d.update({"assets": {"data": {"href": "./x.parquet", "roles": ["data"]}}}))
     refuses("a gazetteer-index asset with no row_groups", lambda d: [a.pop("gazetteer:row_groups") for a in d["assets"].values() if "gazetteer-index" in a.get("roles", [])])
+    refuses("sorting_columns that is not boolean", lambda d: [a.update({"gazetteer:sorting_columns": "yes"}) for a in d["assets"].values() if "gazetteer-index" in a.get("roles", [])])
 
     print("\ngazetteer:* is still forbidden in Item properties:")
     for label, schema in [("v1.0.0", g10), ("v1.1.0", g11)]:
