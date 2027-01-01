@@ -10,7 +10,7 @@
     "https://stac-extensions.github.io/themes/v1.0.0/schema.json"
   ],
   "title": "St. Louis Gazetteer & Address Index",
-  "description": "A searchable names index for the St. Louis region: 786,159 municipalities, neighborhoods, wards, ZIP codes, election precincts, historic districts, police districts, landmarks, parks, schools, places, street names and street addresses, each with a bounding box. Derived from this mirror's own collections (city boundary, neighborhoods, wards 2020 and 2010, ZIP codes, election precincts, historic districts and landmarks, police districts, parks, schools, Overture places, street centerlines and parcel situs addresses), the St. Louis County mirror's municipal boundaries, and the USDOT National Address Database (release 24, Missouri) for addresses outside the city line. Follows the STAC Gazetteer extension v1.0.0: rows ascend by the UTF-8 bytes of `name_norm` (normalization `nfd-strip-marks-lower/1`) in 4,096-row row groups, so a browser can prefix-search it over HTTP Range requests with no server, no database and no full download. Not an official city geocoder: parcel and centerline addresses are as the city publishes them, and the Overture rows are Overture's data, not the city's.",
+  "description": "A searchable names index for the St. Louis region: 786,159 municipalities, neighborhoods, wards, ZIP codes, election precincts, historic districts, police districts, landmarks, parks, schools, places, street names and street addresses, each with a bounding box. Derived from this mirror's own collections (city boundary, neighborhoods, wards 2020 and 2010, ZIP codes, election precincts, historic districts and landmarks, police districts, parks, schools, Overture places, street centerlines and parcel situs addresses), the St. Louis County mirror's municipal boundaries, and the USDOT National Address Database (release 24, Missouri) for addresses outside the city line. Follows the STAC Gazetteer extension v1.1.0: rows ascend by the UTF-8 bytes of `name_norm` (normalization `nfd-strip-marks-lower/1`) in 4,096-row row groups, so a browser can prefix-search it over HTTP Range requests with no server, no database and no full download. Not an official city geocoder: parcel and centerline addresses are as the city publishes them, and the Overture rows are Overture's data, not the city's.",
   "license": "other",
   "keywords": [
     "gazetteer",
@@ -446,9 +446,9 @@
     },
     {
       "rel": "describedby",
-      "href": "https://cholmes.github.io/stac-gazetteer/gazetteer/v1.0.0/",
+      "href": "https://cholmes.github.io/stac-gazetteer/gazetteer/v1.1.0/",
       "type": "text/html",
-      "title": "STAC Gazetteer extension v1.0.0"
+      "title": "STAC Gazetteer extension v1.1.0"
     }
   ]
 }
