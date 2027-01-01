@@ -1,0 +1,425 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://cholmes.github.io/stac-gazetteer/gazetteer/v1.1.0/schema.json#",
+  "title": "Gazetteer Extension",
+  "description": "STAC Gazetteer Extension for STAC Catalogs and Collections. Declares that a Collection publishes a names index (a sorted parquet file) that lets a client do place-name search over HTTP range requests, with no server. Collection-level only: a client should NOT expect gazetteer:* fields in Item properties. v1.1.0 adds five optional fields -- gazetteer:range_encoding, gazetteer:aliases, gazetteer:postal_pattern, gazetteer:classes, gazetteer:labels -- that move address-matching knowledge out of client hardcodes and into the catalog. All five are optional and purely additive: every v1.0.0 Collection validates against this schema unchanged.",
+  "type": "object",
+  "required": [
+    "stac_extensions"
+  ],
+  "properties": {
+    "stac_extensions": {
+      "type": "array",
+      "contains": {
+        "const": "https://cholmes.github.io/stac-gazetteer/gazetteer/v1.1.0/schema.json"
+      }
+    }
+  },
+  "oneOf": [
+    {
+      "$comment": "STAC Items (Features): gazetteer:* is forbidden in Item properties. This is a Collection-level extension; it has nothing to say about Items beyond that prohibition.",
+      "$ref": "#/definitions/item"
+    },
+    {
+      "$comment": "STAC Collections: this is where the extension actually applies.",
+      "$ref": "#/definitions/collection"
+    },
+    {
+      "$comment": "STAC Catalogs: the extension URI may be declared, but no fields are required or defined at the Catalog level.",
+      "$ref": "#/definitions/catalog"
+    }
+  ],
+  "definitions": {
+    "item": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "Feature"
+        },
+        "properties": {
+          "type": "object",
+          "patternProperties": {
+            "^gazetteer:": false
+          }
+        }
+      }
+    },
+    "catalog": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "Catalog"
+        }
+      }
+    },
+    "collection": {
+      "type": "object",
+      "required": [
+        "type",
+        "gazetteer:levels",
+        "gazetteer:normalization",
+        "gazetteer:sort",
+        "assets"
+      ],
+      "properties": {
+        "type": {
+          "const": "Collection"
+        },
+        "gazetteer:levels": {
+          "title": "Admin levels present in the gazetteer",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "integer"
+          }
+        },
+        "gazetteer:normalization": {
+          "title": "Normalization algorithm identifier",
+          "description": "Identifies the normalization that produced gazetteer:sort's column(s), e.g. 'nfd-strip-marks-lower/1'. The MOST load-bearing field in this extension -- see the README section 'What this schema cannot check'.",
+          "type": "string"
+        },
+        "gazetteer:sort": {
+          "title": "Sort column(s)",
+          "description": "The index column (or ordered list of columns) the asset's rows ascend by, compared byte-wise on UTF-8 encoding -- NOT locale collation.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "gazetteer:stats_truncated": {
+          "title": "Statistics truncated",
+          "type": "boolean"
+        },
+        "gazetteer:dropped_unnamed": {
+          "title": "Unnamed rows dropped",
+          "type": "integer",
+          "minimum": 0
+        },
+        "gazetteer:range_encoding": {
+          "$ref": "#/definitions/rangeEncoding"
+        },
+        "gazetteer:aliases": {
+          "$ref": "#/definitions/aliases"
+        },
+        "gazetteer:postal_pattern": {
+          "title": "Postal-code pattern",
+          "description": "An ECMA-262 regular expression, as a string, that matches a postal code inside a row's `name` (or `parent_name`). Capture group 1, when present, is the code; otherwise the whole match is. There is NO default: a client with no declared pattern reports no postal code rather than guessing one, because five digits is a US ZIP, a French code postal and a Finnish postinumero, and they are not interchangeable. Publishers SHOULD keep the expression within the portable subset (no lookbehind, no named groups, no backreferences) so non-JavaScript clients can compile it.",
+          "type": "string",
+          "minLength": 1
+        },
+        "gazetteer:classes": {
+          "title": "Feature classes present",
+          "description": "The distinct values of the index's `class` column, so a client can offer filters without scanning rows. See the README's 'Feature classes' for the recommended vocabulary.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "gazetteer:labels": {
+          "$ref": "#/definitions/labels"
+        },
+        "assets": {
+          "$ref": "#/definitions/assetsWithIndex"
+        }
+      }
+    },
+    "rangeEncoding": {
+      "title": "Address range encoding",
+      "description": "Declares that index rows may encode a RANGE of house numbers rather than one, and how. Its presence is also the signal a client needs to enable address matching at all: it is the publisher stating that its rows encode address ranges, which a client cannot discover without reading data.",
+      "type": "object",
+      "required": [
+        "pattern"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "pattern": {
+          "title": "How a range appears in the name",
+          "description": "'low-high-prefix': the row's `name_norm` begins LOW<separator>HIGH followed by a space and the rest of the address, e.g. '2106-2110 blair ave st louis mo 63106'. 'none': rows carry ranges ONLY in the structured columns below and the name does not encode them -- in which case a client cannot locate a range row by prefix at all (see the README's 'Finding is not parsing').",
+          "type": "string",
+          "enum": [
+            "low-high-prefix",
+            "none"
+          ]
+        },
+        "separator": {
+          "title": "Separator between low and high",
+          "description": "Default '-'. Only meaningful for pattern 'low-high-prefix'. Note that the separator's own byte value decides where range rows sort relative to single-number rows: '-' (0x2D) sorts ABOVE a space (0x20), so '2106-2110 blair ave' follows every '2106 <letter>' row.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4,
+          "default": "-"
+        },
+        "max_span": {
+          "title": "Largest high minus low in the index",
+          "description": "The publisher knows this exactly; a client otherwise has to guess, and guessing high costs range reads on every address query. A client probes candidate low values within this window. 0 means no row encodes a range.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "parity": {
+          "title": "Whether a range spans one side of the street",
+          "description": "'preserved' (the common case for US parcel data): a range contains only numbers of its own parity, so 2106-2110 is 2106, 2108, 2110 and not 2107. 'mixed': both sides. 'unknown': the publisher does not know, and a client must not apply a parity test. Default 'unknown' -- the conservative choice, since a wrong 'preserved' silently makes half the addresses on a street unanswerable.",
+          "type": "string",
+          "enum": [
+            "preserved",
+            "mixed",
+            "unknown"
+          ],
+          "default": "unknown"
+        },
+        "levels": {
+          "title": "Which levels carry range rows",
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "uniqueItems": true
+        },
+        "classes": {
+          "title": "Which feature classes carry range rows",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "columns": {
+          "title": "Structured range columns",
+          "description": "Names of OPTIONAL index columns carrying the range numerically, so a client need not parse the name. See the README's index column contract for `addr_low`/`addr_high`/`addr_parity`.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "low": {
+              "type": "string",
+              "minLength": 1,
+              "default": "addr_low"
+            },
+            "high": {
+              "type": "string",
+              "minLength": 1,
+              "default": "addr_high"
+            },
+            "parity": {
+              "type": "string",
+              "minLength": 1,
+              "default": "addr_parity"
+            }
+          }
+        }
+      }
+    },
+    "aliases": {
+      "title": "Token folding and equivalence table",
+      "description": "The catalog's own answer to 'what else might a person type for this?'. Either inline, or a reference to a JSON asset of the same shape. A client that has one MUST use it instead of any built-in table, not merge the two: a publisher that declares one knows its data's conventions, and a silent merge reintroduces the assumptions the declaration exists to remove.",
+      "type": "object",
+      "oneOf": [
+        {
+          "required": [
+            "href"
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "required": [
+                "folding"
+              ]
+            },
+            {
+              "required": [
+                "equivalences"
+              ]
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "href": {
+          "title": "Reference to a JSON document of this same shape",
+          "description": "Resolved against the Collection document. Use this, or an asset with role 'gazetteer-aliases', when the table is large enough that inlining it would bloat a document every client fetches. Mutually exclusive with inline `folding`/`equivalences`.",
+          "type": "string",
+          "format": "iri-reference"
+        },
+        "locale": {
+          "title": "BCP 47 tag the table is written for",
+          "type": "string",
+          "minLength": 2
+        },
+        "folding": {
+          "title": "One-way token mappings, grouped",
+          "description": "{ <group>: { <from token>: <to token> } }. Group names are publisher-defined and a client applies every group's mappings as plain whole-token folding whether or not it recognises the group. Three names are RECOMMENDED because clients may read them by name: 'street_suffix', 'directional' (which also drives a directional add/remove retry) and 'honorific'. Mappings are whole-token only: 'st' must never fire inside 'street'.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "equivalences": {
+          "title": "Symmetric n-way equivalences",
+          "description": "[[ 'mlk', 'martin luther king' ], ...]. Unlike `folding`, these apply in every direction, and a member may be several tokens. This is where local knowledge no built-in table can hold belongs.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "labels": {
+      "title": "Display labels for classes and levels",
+      "description": "Replaces the per-client map of 'class or level -> words on a button', which is wrong twice over: one language, and one catalog's vocabulary. A client with no declared label falls back to the raw `class` string -- never to a label of its own invention.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "default_language": {
+          "title": "BCP 47 tag used when a requested language is absent",
+          "type": "string",
+          "minLength": 2,
+          "default": "en"
+        },
+        "classes": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/localizedString"
+          }
+        },
+        "levels": {
+          "$comment": "Keys are the integer levels of gazetteer:levels, as strings, since JSON object keys are always strings.",
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^-?[0-9]+$"
+          },
+          "additionalProperties": {
+            "$ref": "#/definitions/localizedString"
+          }
+        }
+      }
+    },
+    "localizedString": {
+      "description": "Either one string, or a map of BCP 47 tag to string.",
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ]
+    },
+    "assetsWithIndex": {
+      "$comment": "Requires at least one asset whose roles include 'gazetteer-index'. Object schemas have no `contains` keyword (that is array-only), so this is its object equivalent: NOT every asset may fail to be a gazetteer-index asset.",
+      "type": "object",
+      "allOf": [
+        {
+          "additionalProperties": {
+            "$ref": "#/definitions/asset"
+          }
+        },
+        {
+          "not": {
+            "additionalProperties": {
+              "not": {
+                "$ref": "#/definitions/gazetteerIndexAsset"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "gazetteerIndexAsset": {
+      "type": "object",
+      "required": [
+        "roles"
+      ],
+      "properties": {
+        "roles": {
+          "type": "array",
+          "contains": {
+            "const": "gazetteer-index"
+          }
+        }
+      }
+    },
+    "asset": {
+      "$comment": "gazetteer:* field types below are scoped to the 'then' branch -- i.e. only enforced on assets with roles including 'gazetteer-index' -- because gazetteer-boundaries assets reuse some of the same field names (e.g. gazetteer:feature_id_column) with a different allowed type (string-or-null). Declaring the types unconditionally here would wrongly constrain those other assets too.",
+      "type": "object",
+      "properties": {
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "if": {
+        "required": [
+          "roles"
+        ],
+        "properties": {
+          "roles": {
+            "contains": {
+              "const": "gazetteer-index"
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "gazetteer:row_groups"
+        ],
+        "properties": {
+          "gazetteer:row_groups": {
+            "title": "Row groups",
+            "type": "integer",
+            "minimum": 1
+          },
+          "gazetteer:feature_id_column": {
+            "title": "Feature id column",
+            "description": "Defaults to 'feature_id' when absent.",
+            "type": "string"
+          },
+          "gazetteer:footer_metadata_bytes": {
+            "title": "Footer metadata bytes",
+            "description": "Size in bytes of the thrift footer alone (not the footer + page index). This is what a hyparquet-style client should request.",
+            "type": "integer",
+            "minimum": 0
+          },
+          "gazetteer:row_group_rows": {
+            "title": "Rows per row group",
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    }
+  }
+}
