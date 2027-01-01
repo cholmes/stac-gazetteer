@@ -49,6 +49,38 @@ have, and getting that wrong in a version is worse than leaving it for one.
 - `validate.py` — schemas, examples, the additivity promise, and fourteen
   declarations the schema must refuse.
 
+### Added — `gazetteer` v1.1.0: typo-support builder guidance and `sorting_columns`
+
+One new optional asset field and a "Builder recommendations" section —
+no new format, no new asset role. Measured against three live, range-read
+catalogs — St. Louis (786,159 rows), Bexar County (997,118 rows) and the
+Overture division names index (~5.6M rows, global, multilingual) — in
+[cholmes/cng-map-widgets' e15 experiment](https://github.com/cholmes/cng-map-widgets/blob/gazetteer-sidecars/experiments/e15-gazetteer-sidecars/RESULTS.md).
+
+- `gazetteer:sorting_columns` (boolean, asset-scoped) — an honesty field
+  about whether the index parquet's own footer declares `sorting_columns`
+  for the sort key, which `@cngeo/geocoder-core` checks before trusting
+  the range-read path at all. Verified live (2026-12-31): neither St.
+  Louis nor Bexar declares it today.
+- Builder recommendations: keep native `level`/`population` footer
+  statistics; declare `sorting_columns`; publish a `prominent_index` for
+  an address catalog — measured to take St. Louis' non-address typo
+  resolution from 50% to 94–100% (at 1.50 MiB eager) and Bexar's from 33%
+  to 50–56% (at 1.28 MiB), with a documented client-side race to guard
+  against; and a hierarchy-contiguous sort, **labelled explicitly as an
+  untested idea**, not a recommendation.
+- Worked example: `stlouis-addresses-collection.json` gained
+  `gazetteer:sorting_columns: false`, matching the live, measured footer.
+
+An earlier draft of this entry also proposed a planning sidecar
+(`cng-pqidx/1.0`) and a vocabulary sidecar (`cng-gazvocab/1.0`). Both were
+measured in the same experiment and both were dropped by owner decision as
+more complexity than they earned: the planning sidecar missed its own
+≥10× size gate (measured 2.1–4.3×) and its cold-bytes win duplicates work
+the footer path can do itself; the vocabulary sidecar helped on one
+catalog and not another, and was 30× over budget on a global one. See the
+linked RESULTS.md for the full numbers.
+
 ### Added
 
 - `gazetteer` extension, v1.0.0: Collection-level `gazetteer:levels`,

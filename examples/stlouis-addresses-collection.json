@@ -398,7 +398,8 @@
       "gazetteer:feature_id_column": "feature_id",
       "gazetteer:row_groups": 192,
       "gazetteer:row_group_rows": 4096,
-      "gazetteer:footer_metadata_bytes": 167506
+      "gazetteer:footer_metadata_bytes": 167506,
+      "gazetteer:sorting_columns": false
     }
   },
   "links": [

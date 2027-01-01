@@ -417,6 +417,11 @@
             "title": "Rows per row group",
             "type": "integer",
             "minimum": 1
+          },
+          "gazetteer:sorting_columns": {
+            "title": "Sort declared in the parquet footer",
+            "description": "Whether the index parquet's own footer declares `sorting_columns` for the sort key (gazetteer:sort) ascending. This is an honesty field about something no JSON Schema can check directly -- see the README's 'Builder recommendations'. A reader is entitled to refuse the consequence of an undeclared sort: @cngeo/geocoder-core falls back to a full load, with a warning, rather than binary-searching an index that does not declare it.",
+            "type": "boolean"
           }
         }
       }

@@ -24,6 +24,11 @@ client into a pile of locale-specific guesses that have nothing to do with
 STAC and everything to do with the publisher's own data. This version lets
 the publisher state them instead. See
 [Addresses, and what a client would otherwise hardcode](#addresses-and-what-a-client-would-otherwise-hardcode).
+It also adds one optional asset field, `gazetteer:sorting_columns`, and a
+[Builder recommendations](#builder-recommendations) section of guidance a
+publisher can follow with no new schema surface at all — most pointedly,
+that a `prominent_index` asset (already in v1.0.0) is what makes typo
+resolution work well on an address catalog.
 
 This extension describes **search to a bounding box**, nothing more. Request a
 polygon outline for a result instead of a bbox? That's the companion
@@ -116,6 +121,7 @@ asset is required** on any Collection declaring this extension.
 | gazetteer:feature_id_column | string | Name of the index's stable per-row id column. Defaults to `feature_id` when absent (geoBoundaries publishes `shape_id`). |
 | gazetteer:footer_metadata_bytes | integer | Size in bytes of the thrift footer alone (not footer + page index) — what a range-reading client should request. |
 | gazetteer:row_group_rows | integer | Rows per row group, when uniform. Required for the `geometry_ref` fast path used by `gazetteer-boundaries`. |
+| gazetteer:sorting_columns | boolean | **v1.1.0.** Honesty field: whether the parquet footer itself declares `sorting_columns` for the sort key ascending. See [Builder recommendations](#builder-recommendations) below — a client may refuse to range-read an index that does not declare this. |
 
 **v1.1.0** defines one further asset role, `gazetteer-aliases`: a JSON
 document holding a `gazetteer:aliases` value, for a folding table big enough
@@ -392,6 +398,52 @@ Worth noticing about it:
   rather than a cost.** Without it, a client reports no postal code for
   "2108 Blair Ave, St. Louis, MO 63106" even though the code is sitting in
   the string.
+- **`gazetteer:sorting_columns: false` is measured, not assumed.** The live
+  footer does not declare `sorting_columns` today (verified 2026-12-31) —
+  see [Builder recommendations](#builder-recommendations) below for what
+  that costs a client.
+
+## Builder recommendations
+
+Things a `gazetteer-index` parquet should do that no schema here can check
+— joining the
+[What this schema cannot check](#what-this-schema-cannot-check) list above.
+Measured against real catalogs, not speculative: full numbers in
+[cng-map-widgets' e15 experiment](https://github.com/cholmes/cng-map-widgets/blob/gazetteer-sidecars/experiments/e15-gazetteer-sidecars/RESULTS.md),
+against the St. Louis gazetteer (786,159 rows, range-read) and Bexar County
+(997,118 rows, range-read).
+
+- **Keep native per-row-group statistics on `level` and `population`** (or
+  whatever columns your ranking uses), even though this extension does not
+  require either column's *values*. They are what lets a client fall back
+  to footer-only bounds for ranking when it cannot, or chooses not to, read
+  a row's geometry.
+- **Declare `sorting_columns` in the parquet footer** for the sort key
+  ascending (the sort guarantee `gazetteer:sort` makes above) — this is
+  native Parquet row-group metadata, not a STAC field, and no JSON Schema
+  here checks it directly; `gazetteer:sorting_columns` above is the honesty
+  field a publisher can use to say whether it did. It matters because a
+  reader is entitled to refuse the consequence of skipping it:
+  `@cngeo/geocoder-core` falls back to a full load, with a warning, on an
+  index whose footer does not declare it. Verified against the live St.
+  Louis and Bexar footers (2026-12-31): **neither declares it today.**
+- **Publish a `prominent_index` for an address catalog** (a small, eager,
+  strict subset — already specified above under "Asset fields") —
+  measured against a combined non-address typo corpus, it takes St.
+  Louis' resolution rate from 50% to 94–100% at a 1.50 MiB eager cost, and
+  Bexar's from 33% to 50–56% at 1.28 MiB. One caveat worth carrying forward
+  rather than re-deriving: a client that eagerly preloads a prominent
+  subset must not let an address-specific probe (a house-number lookup) be
+  answered from that subset while the main index is still opening in the
+  background — a real race `@cngeo/geocoder-core` hit and fixed. A reader
+  implementing this pattern independently should expect the same failure
+  mode until it guards against it.
+- **A hierarchy-contiguous sort** — grouping rows so a parent and its
+  children land in adjacent row groups, rather than sorting by `name_norm`
+  alone — was proposed as a way to make whole-hierarchy reads cheaper, but
+  **was never built or measured** in the experiment behind this section.
+  Labelled here as an untested idea, not a recommendation: record it for
+  whoever picks it up next, not as guidance to follow yet.
 
 ## Relation types
 
